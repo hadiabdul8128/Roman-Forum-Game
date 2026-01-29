@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Roman Forum: Lightning Quiz</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background:#f6f6f6; }
+    .wrap { max-width: 860px; margin: 24px auto; padding: 16px; }
+    .card { background:#fff; border-radius: 14px; padding: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    .sub { color:#555; margin: 0 0 14px; }
+    .top { display:flex; gap:12px; flex-wrap:wrap; margin: 10px 0 16px; }
+    .pill { background:#111; color:#fff; padding:8px 12px; border-radius: 999px; font-size: 14px; }
+    .pill.light { background:#e9e9e9; color:#111; }
+    .q { font-size: 20px; margin: 8px 0 14px; }
+    .choices { display:grid; gap:10px; }
+    button.choice {
+      text-align:left; width:100%;
+      border: 2px solid #ddd; background:#fff;
+      padding: 12px 14px; border-radius: 12px;
+      font-size: 16px; cursor:pointer;
+      transition: transform .05s ease, border-color .1s ease, background .1s ease;
+    }
+    button.choice:hover { transform: translateY(-1px); border-color:#999; }
+    button.choice:disabled { cursor: default; opacity: .9; }
+    .ok { border-color: #1a7f37 !important; background: #eaf6ee !important; }
+    .no { border-color: #b42318 !important; background: #fdecea !important; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top: 14px; }
+    .small { color:#555; font-size: 14px; }
+    .actions { margin-left:auto; display:flex; gap:10px; }
+    .btn {
+      border:none; background:#111; color:#fff;
+      padding:10px 12px; border-radius: 10px;
+      font-size: 14px; cursor:pointer;
+    }
+    .btn.secondary { background:#e9e9e9; color:#111; }
+    .footer { margin-top: 12px; color:#666; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Roman Forum: Lightning Quiz</h1>
+      <p class="sub">Answer fast. Build a streak. Learn the Forum.</p>
+
+      <div class="top">
+        <div class="pill" id="timerPill">⏱️ Time: 45s</div>
+        <div class="pill light" id="scorePill">Score: 0</div>
+        <div class="pill light" id="streakPill">Streak: 0</div>
+        <div class="pill light" id="modePill">Mode: Mixed</div>
+      </div>
+
+      <div class="q" id="question">Press Start to begin.</div>
+      <div class="choices" id="choices"></div>
+
+      <div class="row">
+        <div class="small" id="hint"></div>
+        <div class="actions">
+          <button class="btn secondary" id="toggleMode">Switch Mode</button>
+          <button class="btn" id="startBtn">Start</button>
+        </div>
+      </div>
+
+      <div class="footer" id="footer">
+        Tip: Play as a class—best score wins. Loser says one Roman fact.
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // Question bank aligned to your paper themes:
+  // Power, Public/Social, Engineering, Modern Culture
+  const BANK = [
+    // Power
+    { theme:"Power", q:"What monument celebrates Constantine’s victory and uses reused sculpture (spolia)?",
+      a:["Arch of Constantine","Temple of Saturn","House of the Vestals","Basilica of Maxentius"], correct:0,
+      hint:"Propaganda + recycled reliefs." },
+    { theme:"Power", q:"In the Forum, the Temple of Divus Julius marks what event site?",
+      a:["Caesar’s cremation memorial","Caesar’s assassination location","Nero’s palace entrance","Vestal initiation"], correct:0,
+      hint:"Assassination happened elsewhere (Theatre of Pompey)." },
+    { theme:"Power", q:"The Regia in the Forum is best described as…",
+      a:["Priestly/administrative headquarters","A royal palace for emperors","A gladiator training school","A marketplace hall"], correct:0,
+      hint:"Linked to kings early on; later chief priest." },
+
+    // Public & Social Life
+    { theme:"Public & Social", q:"What were the tabernae?",
+      a:["Small shops/workspaces","Army barracks","Bathhouses","Libraries"], correct:0,
+      hint:"Everyday commerce at street level." },
+    { theme:"Public & Social", q:"Why was the Forum considered Rome’s main civic hub?",
+      a:["Politics + religion + commerce all met here","Only for religious ceremonies","Only for soldiers","Only for emperors"], correct:0,
+      hint:"It was a shared public space." },
+    { theme:"Public & Social", q:"Who were the Vestal Virgins in Roman society?",
+      a:["Elite priestesses tied to Rome’s civic identity","Queens of Rome","Foreign ambassadors","Gladiator trainers"], correct:0,
+      hint:"Public honor + religious duty." },
+
+    // Engineering
+    { theme:"Engineering", q:"Roman walls often used brick facing over a concrete core. The brick-facing style is called…",
+      a:["Opus latericium","Opus reticulatum","Opus incertum","Opus sectile"], correct:0,
+      hint:"Thin bricks, strong concrete behind." },
+    { theme:"Engineering", q:"Why were vaulted ramps/passages useful in imperial complexes?",
+      a:["Move supplies/servants unseen between levels","To flood the Forum","To host elections","To store gold"], correct:0,
+      hint:"Hidden circulation = efficient logistics." },
+    { theme:"Engineering", q:"A key reason Roman concrete lasted so long is…",
+      a:["Volcanic ash in the mix","It had no water","It was made of pure marble","It was painted yearly"], correct:0,
+      hint:"Ash + lime = durable chemistry." },
+
+    // Modern Culture
+    { theme:"Modern Culture", q:"A modern fence covered in stickers/locks near the ruins shows…",
+      a:["Tourism + personal expression vs preservation","Ancient Roman law codes","Imperial tax records","Vestal ceremonies"], correct:0,
+      hint:"Modern behavior layered on ancient space." },
+    { theme:"Modern Culture", q:"Why are there barriers/canopies around certain ruins today?",
+      a:["Conservation and controlled access","To hide evidence of the Forum","For gladiator games","To create new temples"], correct:0,
+      hint:"Protection of fragile remains." }
+  ];
+
+  let mode = "Mixed"; // Mixed, Power, Public & Social, Engineering, Modern Culture
+  let active = [];
+  let time = 45;
+  let timerId = null;
+  let score = 0;
+  let streak = 0;
+  let current = null;
+  let locked = false;
+
+  const $q = document.getElementById("question");
+  const $choices = document.getElementById("choices");
+  const $hint = document.getElementById("hint");
+  const $timer = document.getElementById("timerPill");
+  const $score = document.getElementById("scorePill");
+  const $streak = document.getElementById("streakPill");
+  const $mode = document.getElementById("modePill");
+  const $start = document.getElementById("startBtn");
+  const $toggle = document.getElementById("toggleMode");
+  const $footer = document.getElementById("footer");
+
+  function setMode(next) {
+    mode = next;
+    $mode.textContent = "Mode: " + mode;
+    buildActive();
+  }
+
+  function buildActive() {
+    active = (mode === "Mixed")
+      ? [...BANK]
+      : BANK.filter(x => x.theme === mode);
+    shuffle(active);
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  function resetGame() {
+    score = 0; streak = 0; time = 45; locked = false;
+    $score.textContent = "Score: " + score;
+    $streak.textContent = "Streak: " + streak;
+    $timer.textContent = "⏱️ Time: " + time + "s";
+    $footer.textContent = "Tip: Play as a class—best score wins. Loser says one Roman fact.";
+  }
+
+  function startGame() {
+    clearInterval(timerId);
+    resetGame();
+    buildActive();
+    nextQuestion();
+    timerId = setInterval(() => {
+      time--;
+      $timer.textContent = "⏱️ Time: " + time + "s";
+      if (time <= 0) endGame();
+    }, 1000);
+  }
+
+  function endGame() {
+    clearInterval(timerId);
+    locked = true;
+    $q.textContent = `Time! Final Score: ${score} (Best streak: ${streak})`;
+    $choices.innerHTML = "";
+    $hint.textContent = "";
+    $footer.textContent = "Replay and try a different mode, then compare scores.";
+    $start.textContent = "Play Again";
+  }
+
+  function nextQuestion() {
+    locked = false;
+    $start.textContent = "Restart";
+    if (active.length === 0) buildActive();
+    current = active.pop();
+    $q.textContent = current.q;
+    $hint.textContent = "Hint: " + current.hint;
+
+    $choices.innerHTML = "";
+    current.a.forEach((text, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "choice";
+      btn.textContent = text;
+      btn.onclick = () => choose(idx, btn);
+      $choices.appendChild(btn);
+    });
+  }
+
+  function choose(idx, btn) {
+    if (locked) return;
+    locked = true;
+
+    const buttons = Array.from(document.querySelectorAll("button.choice"));
+    buttons.forEach(b => b.disabled = true);
+
+    const correctIdx = current.correct;
+
+    if (idx === correctIdx) {
+      btn.classList.add("ok");
+      streak++;
+      score += 10 + Math.min(streak * 2, 20); // reward streak, capped
+      $footer.textContent = "Correct! + points for streak.";
+    } else {
+      btn.classList.add("no");
+      buttons[correctIdx].classList.add("ok");
+      streak = 0;
+      score = Math.max(0, score - 3);
+      $footer.textContent = "Wrong—watch the green answer.";
+    }
+
+    $score.textContent = "Score: " + score;
+    $streak.textContent = "Streak: " + streak;
+
+    setTimeout(nextQuestion, 800);
+  }
+
+  // UI handlers
+  $start.addEventListener("click", startGame);
+  $toggle.addEventListener("click", () => {
+    const modes = ["Mixed","Power","Public & Social","Engineering","Modern Culture"];
+    const i = modes.indexOf(mode);
+    setMode(modes[(i + 1) % modes.length]);
+    $footer.textContent = "Mode changed. Press Start.";
+  });
+
+  // init
+  setMode("Mixed");
+})();
+</script>
+</body>
+</html>
